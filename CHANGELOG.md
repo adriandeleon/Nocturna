@@ -267,6 +267,10 @@ one-line summary written for users.
 
 ### Changed
 
+- **The calendar page is easier to read from across the room:** the page has less padding around it and
+  inside it, so it fills more of the screen, and on large screens it grows further. Its Day view shows the
+  events in larger type, wraps long titles onto a second line, and scrolls when the day's events don't all
+  fit instead of hiding the rest behind "+N more".
 - **Clock only turns dimming back on:** pressing *Clock only* on the clock's buttons to leave Day mode
   switches dimming on again, so a Day mode left at full brightness doesn't keep the bedside clock bright at
   night. The moon/sun button still turns it off afterwards, until the next switch to Clock only.

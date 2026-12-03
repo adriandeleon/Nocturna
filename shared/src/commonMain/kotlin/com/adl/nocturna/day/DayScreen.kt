@@ -30,6 +30,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -47,13 +50,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -383,7 +389,7 @@ fun DayLayout(
                     }
                     val pageSide = @Composable { page(Modifier.weight(1f).fillMaxHeight().drift(pageDrift, 20.dp, 16.dp)) }
                     if (swapped) pageSide() else clockSide()
-                    Spacer(Modifier.width(40.dp))
+                    Spacer(Modifier.width(24.dp))
                     if (swapped) clockSide() else pageSide()
                 }
             }
@@ -772,11 +778,11 @@ private fun DeskPage(
 
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         // Heights in cells: rings, header, the body (as tall as the month's weekday row and weeks, so
-        // the page keeps its size in every view), the view switch and the bottom margin.
+        // the page keeps its size in every view) and the view switch, which doubles as the bottom margin.
         val bodyCells = 0.7f + weeks.size * ROW
         // Week numbers take a narrow column of their own down the month's side.
         val pageWidth = PAGE_WIDTH + if (weekNumbers) WEEK_NUMBER_WIDTH else 0f
-        val cell = minOf(maxWidth / pageWidth, maxHeight / (0.3f + 1.6f + 0.1f + bodyCells + SWITCH + 0.15f), 72.dp)
+        val cell = minOf(maxWidth / pageWidth, maxHeight / (0.3f + 1.45f + 0.05f + bodyCells + SWITCH), 112.dp)
         val font = with(LocalDensity.current) { (cell * 0.4f).toSp() }
         val shape = RoundedCornerShape(cell * 0.28f)
         val base = TextStyle(color = Ink, fontSize = font, fontFeatureSettings = "tnum")
@@ -795,7 +801,7 @@ private fun DeskPage(
                     Modifier
                         .fillMaxWidth()
                         .background(Brush.verticalGradient(listOf(theme.accent, theme.accent.copy(alpha = 0.85f))))
-                        .padding(start = cell * 0.45f, end = cell * 0.45f, top = cell * 0.55f, bottom = cell * 0.25f),
+                        .padding(start = cell * 0.3f, end = cell * 0.3f, top = cell * 0.45f, bottom = cell * 0.2f),
                     verticalAlignment = Alignment.Bottom,
                 ) {
                     Text(month, style = base.copy(color = Color.White, fontSize = font * 1.7f, fontWeight = FontWeight.Bold))
@@ -814,8 +820,8 @@ private fun DeskPage(
                     label = "view",
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = cell * 0.3f)
-                        .padding(top = cell * 0.1f)
+                        .padding(horizontal = cell * 0.15f)
+                        .padding(top = cell * 0.05f)
                         .height(cell * bodyCells),
                 ) { v ->
                     when (v) {
@@ -1003,14 +1009,14 @@ private fun DayBody(
     val dayEvents = remember(events, today, minute) {
         events?.let { dayViewEvents(it, today, now.zone, Instant.fromEpochMilliseconds(minute * 60_000L)) }
     }
-    val faint = TextStyle(color = Ink.copy(alpha = 0.55f), fontSize = base.fontSize * 0.7f)
+    val faint = TextStyle(color = Ink.copy(alpha = 0.55f), fontSize = base.fontSize * 0.9f)
     val instant = now.instant
     fun fmt(millis: Long) = time.format(Instant.fromEpochMilliseconds(millis).toLocalDateTime(now.zone))
 
     Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
         Column(
             Modifier
-                .width(cell * 2.5f)
+                .width(cell * 2.1f)
                 .fillMaxHeight()
                 .clip(RoundedCornerShape(cell * 0.2f))
                 .clickable(enabled = onOpenDay != null, onClickLabel = stringResource(Res.string.day_open_calendar)) { onOpenDay?.invoke(today) },
@@ -1019,8 +1025,9 @@ private fun DayBody(
         ) {
             Text(
                 today.dayOfWeek.fullName(locale).capitalizedFirst(locale),
-                style = base.copy(color = accent, fontSize = base.fontSize * 0.75f, fontWeight = FontWeight.Bold),
+                style = base.copy(color = accent, fontSize = base.fontSize * 0.85f, fontWeight = FontWeight.Bold),
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 today.day.toString(),
@@ -1029,34 +1036,62 @@ private fun DayBody(
             )
         }
         Box(Modifier.width(1.dp).fillMaxHeight(0.8f).background(Ink.copy(alpha = 0.15f)))
-        Spacer(Modifier.width(cell * 0.3f))
+        Spacer(Modifier.width(cell * 0.2f))
         Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
             when {
                 !showEvents -> Text(stringResource(Res.string.day_turn_on_events), style = faint)
                 !access -> Text(stringResource(Res.string.day_allow_calendar), style = faint)
                 dayEvents == null -> Unit // still loading
                 dayEvents.isEmpty() -> Text(stringResource(Res.string.day_nothing_today), style = faint)
-                else -> FitColumn(cell * 0.12f, Modifier, more = { n -> Text(stringResource(Res.string.day_more, n), style = faint) }) {
-                    dayEvents.forEach { e ->
-                        val ongoing = e.isOngoing(instant)
-                        val whenText = when {
-                            e.allDay -> stringResource(Res.string.day_all_day)
-                            ongoing -> stringResource(Res.string.day_now_until, fmt(e.end))
-                            else -> "${fmt(e.begin)} – ${fmt(e.end)}"
+                // Large enough to read from across the room, so a busy day scrolls instead of shrinking.
+                else -> {
+                    val scroll = rememberScrollState()
+                    Column(
+                        Modifier.fadingEdges(scroll, cell * 0.5f).verticalScroll(scroll).padding(vertical = cell * 0.1f),
+                        verticalArrangement = Arrangement.spacedBy(cell * 0.18f),
+                    ) {
+                        dayEvents.forEach { e ->
+                            val ongoing = e.isOngoing(instant)
+                            val whenText = when {
+                                e.allDay -> stringResource(Res.string.day_all_day)
+                                ongoing -> stringResource(Res.string.day_now_until, fmt(e.end))
+                                else -> "${fmt(e.begin)} – ${fmt(e.end)}"
+                            }
+                            EventRow(
+                                e.title, whenText, e.color?.let { Color(it) } ?: accent, base.fontSize,
+                                emphasised = ongoing,
+                                onClick = onOpenEvent?.let { open -> { open(e) } },
+                                ink = Ink,
+                                faded = !e.allDay && e.end <= now.epochMillis,
+                                titleLines = 2,
+                            )
                         }
-                        EventRow(
-                            e.title, whenText, e.color?.let { Color(it) } ?: accent, base.fontSize * 0.72f,
-                            emphasised = ongoing,
-                            onClick = onOpenEvent?.let { open -> { open(e) } },
-                            ink = Ink,
-                            faded = !e.allDay && e.end <= now.epochMillis,
-                        )
                     }
                 }
             }
         }
     }
 }
+
+/**
+ * Fades the top and bottom [length] of a scrolling list to nothing where there is more to scroll that
+ * way, so a row cut off by the edge reads as "more this way" rather than as half a line.
+ */
+private fun Modifier.fadingEdges(scroll: ScrollState, length: Dp): Modifier = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val fade = length.toPx().coerceAtMost(size.height / 2)
+        if (scroll.canScrollBackward) {
+            drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = 0f, endY = fade), blendMode = BlendMode.DstIn)
+        }
+        if (scroll.canScrollForward) {
+            drawRect(
+                Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = size.height - fade, endY = size.height),
+                blendMode = BlendMode.DstIn,
+            )
+        }
+    }
 
 /** "Month · Week · Day" under the page: shows the view, and switches it with a tap. */
 @Composable
@@ -1306,6 +1341,7 @@ private fun EventRow(
     onClick: (() -> Unit)?,
     ink: Color = NoteInk,
     faded: Boolean = false,
+    titleLines: Int = 1,
 ) {
     val alpha = if (faded) 0.4f else 1f
     val line = with(LocalDensity.current) { fontSize.toDp() }
@@ -1332,7 +1368,7 @@ private fun EventRow(
             Text(
                 title,
                 style = TextStyle(color = ink.copy(alpha = alpha), fontSize = fontSize, fontWeight = if (emphasised) FontWeight.Bold else FontWeight.Medium),
-                maxLines = 1,
+                maxLines = titleLines,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -1342,7 +1378,7 @@ private fun EventRow(
 private val WEEKEND = setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)
 
 /** The page is seven day cells wide plus its side margins. */
-private const val PAGE_WIDTH = 7.6f
+private const val PAGE_WIDTH = 7.3f
 
 /** The month view's column of week numbers, in cells. */
 private const val WEEK_NUMBER_WIDTH = 0.6f
