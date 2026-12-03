@@ -300,6 +300,9 @@ fun DayLayout(
     // the to-do list, the note stays for that (and the next meeting's countdown).
     val agendaOnNote = settings.showCalendarEvents && view != CalendarView.DAY
     val showNote = agendaOnNote || todos != null
+    // In portrait the note sits under the page and takes its share of the height, so it stays in every
+    // view (in the day view with the hello, the countdown and the to-dos) and the page keeps one size.
+    val showNotePortrait = settings.showCalendarEvents || todos != null
     // Burn-in protection: besides the whole layout's drift, the clock, the page and the note each
     // drift on their own, at different moments, so their edges don't keep the same distance all day.
     // Kept out here so swapping sides doesn't send them back to the middle.
@@ -404,8 +407,8 @@ fun DayLayout(
                                 full = deskClock(Int.MAX_VALUE, hourly = true, world = true, 24.dp, 8.dp),
                                 bare = worldLine?.let { deskClock(Int.MAX_VALUE, hourly = true, world = false, 24.dp, 8.dp) },
                             )
-                            // Without the note (the day view), the countdown hangs under the desk clock.
-                            if (!showNote && upcoming != null) {
+                            // Without the note, the countdown hangs under the desk clock.
+                            if (!showNotePortrait && upcoming != null) {
                                 Spacer(Modifier.height(COUNTDOWN_GAP))
                                 CountdownTag(
                                     countdownLine(upcoming, now.instant, currentLocale()), noteFont, openEvent?.let { open -> { open(upcoming) } },
@@ -416,7 +419,7 @@ fun DayLayout(
                     }
                     if (!swapped) clockEnd()
                     page(Modifier.fillMaxWidth().weight(1.6f).drift(pageDrift, 16.dp, 8.dp))
-                    if (showNote) {
+                    if (showNotePortrait) {
                         Spacer(Modifier.height(20.dp))
                         note(Modifier.fillMaxWidth(0.9f).weight(1f, fill = false).drift(noteDrift, 20.dp, 8.dp))
                     }
