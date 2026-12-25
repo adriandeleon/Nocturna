@@ -1,7 +1,7 @@
 [versions]
 agp = "9.5.1"
 kotlin = "2.4.21"
-composeBom = "2026.09.00"
+composeBom = "2026.12.00"
 # Compose Multiplatform for the shared module; 1.12.2 is built on Jetpack Compose 1.12.1, the BOM's version.
 composeMultiplatform = "1.12.2"
 # Material 3 for Compose Multiplatform has its own versions; 1.9.0 is its latest stable release.
@@ -12,7 +12,7 @@ kotlinxDatetime = "0.8.0"
 kotlinxSerialization = "1.13.0"
 kotlinxCoroutines = "1.11.0"
 atomicfu = "0.33.0"
-coreKtx = "1.19.1"
+coreKtx = "1.20.0"
 activityCompose = "1.13.0"
 lifecycle = "2.11.0"
 savedstate = "1.5.0"
